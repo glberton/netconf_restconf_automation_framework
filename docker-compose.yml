@@ -1,0 +1,10 @@
+services:
+  notconf:
+    image: ghcr.io/notconf/notconf:27597657738
+    container_name: my-notconf
+    ports:
+      - "830:830"        # NETCONF
+      - "8080:80"        # RESTCONF
+    volumes:
+      - ./my-yang-modules:/yang-modules
+    restart: unless-stopped

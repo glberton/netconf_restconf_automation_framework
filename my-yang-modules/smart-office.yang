@@ -1,0 +1,67 @@
+module smart-office {
+  yang-version 1.1;
+  namespace "urn:example:smart-office";
+  prefix office;
+
+  organization "GLB Automation";
+  contact "glberton@gmail.com";
+  description
+    "A simple YANG model for Data Center access control.
+     Designed for automated testing demo via NETCONF and RESTCONF protocols.";
+
+  revision 2026-10-20 {
+    description "Initial revision for demonstration.";
+  }
+
+  // 1. Configuration Data (Read/Write)
+  container datacenter-access {
+    description "Configuration settings for controlled Data Center doors.";
+
+    leaf system-enabled {
+      type boolean;
+      default true;
+      description "Enables or disables the entire electronic lock system.";
+    }
+
+    list security-door {
+      key "door-id";
+      description "List of physical doors managed by the system.";
+
+      leaf door-id {
+        type string;
+        description "Unique identifier for the door (e.g., DOOR-01, RACK-A).";
+      }
+
+      leaf description {
+        type string;
+        description "Friendly description of the door's physical location.";
+      }
+
+      leaf allowed-clearance-level {
+        type enumeration {
+          enum guest;
+          enum engineer;
+          enum administrator;
+        }
+        default engineer;
+        description "Minimum clearance level required to open this door.";
+      }
+    }
+  }
+
+  // 2. Operational/State Data (Read-Only)
+  container system-status {
+    config false; // Specifies that the following data is read-only / device state
+    description "Real-time operational metrics and system state.";
+
+    leaf active-connections {
+      type uint32;
+      description "Current number of simultaneous access requests.";
+    }
+
+    leaf last-badge-scanned {
+      type string;
+      description "ID of the last badge that attempted access at any door.";
+    }
+  }
+}

@@ -1,0 +1,18 @@
+<datacenter-access xmlns="urn:example:smart-office">
+  <system-enabled>true</system-enabled>
+  <security-door>
+    <door-id>DOOR-01</door-id>
+    <description>Main Server Room Entrance</description>
+    <allowed-clearance-level>administrator</allowed-clearance-level>
+  </security-door>
+  <security-door>
+    <door-id>DOOR-02</door-id>
+    <description>Dev Room Entrance</description>
+    <allowed-clearance-level>engineer</allowed-clearance-level>
+  </security-door>
+  <security-door>
+    <door-id>DOOR-03</door-id>
+    <description>Break Room Entrance</description>
+    <allowed-clearance-level>guest</allowed-clearance-level>
+  </security-door>
+</datacenter-access>

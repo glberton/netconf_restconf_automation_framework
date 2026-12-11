@@ -1,0 +1,108 @@
+name: Netconf & Restconf Smart Office Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      dut_target:
+        description: "DUT target to execute"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - netconf
+          - restconf_json
+          - restconf_xml
+          - all
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests - Smart Office - (${{ inputs.dut_target || vars.DUT_TARGET || 'all' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      DUT_TARGET: ${{ inputs.dut_target || vars.DUT_TARGET || 'all' }}
+      DUT_IP: ${{ vars.DUT_IP || '127.0.0.1' }}
+      DUT_NETCONF_PORT: ${{ vars.DUT_NETCONF_PORT || '830' }}
+      DUT_RESTCONF_PORT: ${{ vars.DUT_RESTCONF_PORT || '8080' }}
+      DUT_USER: ${{ secrets.DUT_USER || 'admin' }}
+      DUT_PASSWORD: ${{ secrets.DUT_PASSWORD || 'admin' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: "pip"
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Start Docker container
+        run: docker compose up -d
+
+      - name: Wait for DUT ports
+        run: |
+          python - <<'EOF'
+          import os
+          import socket
+          import time
+
+          host = os.getenv("DUT_IP", "127.0.0.1")
+          target = os.getenv("DUT_TARGET", "all").strip().lower()
+          netconf_port = int(os.getenv("DUT_NETCONF_PORT", "830"))
+          restconf_port = int(os.getenv("DUT_RESTCONF_PORT", "8080"))
+
+          ports = []
+          if target in ("all", "netconf"):
+              ports.append(("NETCONF", netconf_port))
+          if target in ("all", "restconf_json", "restconf_xml"):
+              ports.append(("RESTCONF", restconf_port))
+
+          overall_start = time.monotonic()
+          deadline = overall_start + 60
+
+          for name, port in ports:
+              while True:
+                  try:
+                      with socket.create_connection((host, port), timeout=2):
+                          print(f"{name} port {port} on {host} is available.")
+                          break
+                  except OSError:
+                      if time.monotonic() >= deadline:
+                          total_elapsed = time.monotonic() - overall_start
+                          raise TimeoutError(
+                              f"Timed out after {total_elapsed:.2f}s waiting for {name} on {host}:{port}"
+                          )
+                      time.sleep(1)
+
+          total_elapsed = time.monotonic() - overall_start
+          print(f"All required DUT ports ready in {total_elapsed:.2f}s total.")
+          EOF
+
+      - name: Run pytest
+        run: pytest --dut-target="${DUT_TARGET}"
+
+      - name: Upload HTML test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smart-office_html_report_${{ env.DUT_TARGET }}-${{ github.run_id }}
+          path: reports/
+          retention-days: 7
+
+      - name: Stop Docker container
+        if: always()
+        run: docker compose down -v
